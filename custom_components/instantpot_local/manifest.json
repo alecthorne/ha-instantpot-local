@@ -1,6 +1,9 @@
 {
   "domain": "instantpot_local",
   "name": "Instant Pot Local",
+  "categories": [
+    "appliances_cleaning.cooking"
+  ],
   "codeowners": [
     "@alecthorne"
   ],
