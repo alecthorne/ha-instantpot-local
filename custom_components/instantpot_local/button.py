@@ -1,7 +1,5 @@
 """The cancel button."""
 
-from __future__ import annotations
-
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -12,7 +10,7 @@ from .const import DOMAIN
 from .coordinator import InstantPotConfigEntry
 from .entity import InstantPotEntity
 
-PARALLEL_UPDATES = 0
+PARALLEL_UPDATES = 1
 
 CANCEL = ButtonEntityDescription(key="cancel", translation_key="cancel")
 
@@ -34,6 +32,8 @@ class CancelButton(InstantPotEntity, ButtonEntity):
         try:
             status = await self.coordinator.pot.async_cancel()
         except PotError as err:
+            # The command may have arrived even though the reply did not.
+            await self.coordinator.async_request_refresh()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="command_failed",

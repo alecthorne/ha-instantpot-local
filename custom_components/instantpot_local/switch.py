@@ -1,7 +1,5 @@
 """The keypad sound switch."""
 
-from __future__ import annotations
-
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
@@ -15,7 +13,7 @@ from .const import DOMAIN
 from .coordinator import InstantPotConfigEntry
 from .entity import InstantPotEntity
 
-PARALLEL_UPDATES = 0
+PARALLEL_UPDATES = 1
 
 SOUND = SwitchEntityDescription(
     key="sound", translation_key="sound", entity_category=EntityCategory.CONFIG

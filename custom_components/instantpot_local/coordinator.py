@@ -1,7 +1,5 @@
 """Polls the pot."""
 
-from __future__ import annotations
-
 import logging
 
 from homeassistant.config_entries import ConfigEntry
@@ -26,6 +24,7 @@ class InstantPotCoordinator(DataUpdateCoordinator[PotStatus]):
     def __init__(
         self, hass: HomeAssistant, entry: InstantPotConfigEntry, pot: Pot
     ) -> None:
+        """Set the polling interval."""
         super().__init__(
             hass,
             _LOGGER,
@@ -39,6 +38,12 @@ class InstantPotCoordinator(DataUpdateCoordinator[PotStatus]):
         try:
             return await self.pot.async_status()
         except PotAuthError as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="key_refused"
+            ) from err
         except PotError as err:
-            raise UpdateFailed(str(err)) from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err

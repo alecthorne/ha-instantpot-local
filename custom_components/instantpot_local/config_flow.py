@@ -1,11 +1,10 @@
 """Setup screens."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import Any
 
-import voluptuous as vol
+import probatio
+
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -21,6 +20,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .api import Pot, PotAuthError, PotError, async_find_pots, make_key
 from .const import (
@@ -33,10 +33,10 @@ from .const import (
 )
 from .vendor.instantpot_local.transport import DiscoveredDevice
 
-WIFI_SCHEMA = vol.Schema(
+WIFI_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_SSID): TextSelector(),
-        vol.Required(CONF_PASSWORD): TextSelector(
+        probatio.Required(CONF_SSID): TextSelector(),
+        probatio.Required(CONF_PASSWORD): TextSelector(
             TextSelectorConfig(type=TextSelectorType.PASSWORD)
         ),
     }
@@ -53,6 +53,7 @@ class InstantPotConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
+        """Start with no pot found."""
         self._device: DiscoveredDevice | None = None
 
     @staticmethod
@@ -135,10 +136,25 @@ class InstantPotConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Optional(CONF_HOST): TextSelector()}), user_input
+                probatio.Schema({probatio.Optional(CONF_HOST): TextSelector()}),
+                user_input,
             ),
             errors=errors,
         )
+
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> ConfigFlowResult:
+        """Notice a new pot, or a known pot with a new address."""
+        await self.async_set_unique_id(format_mac(discovery_info.macaddress))
+        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_info.ip})
+        # The address range is shared with other appliances, so ask the device.
+        if error := await self._async_find(discovery_info.ip):
+            return self.async_abort(reason=error)
+        assert self._device is not None
+        if self._device.protocol != 3 or _unique_id(self._device) != self.unique_id:
+            return self.async_abort(reason="not_supported")
+        return await self.async_step_wifi()
 
     async def async_step_wifi(
         self, user_input: dict[str, Any] | None = None
@@ -221,7 +237,7 @@ class InstantPotConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Required(CONF_HOST): TextSelector()}),
+                probatio.Schema({probatio.Required(CONF_HOST): TextSelector()}),
                 user_input or {CONF_HOST: entry.data[CONF_HOST]},
             ),
             errors=errors,
@@ -239,9 +255,9 @@ class InstantPotOptionsFlow(OptionsFlow):
             return self.async_create_entry(data=user_input)
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(
+                    probatio.Required(
                         CONF_ALLOW_START,
                         default=self.config_entry.options.get(CONF_ALLOW_START, False),
                     ): BooleanSelector()

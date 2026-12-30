@@ -4,22 +4,34 @@
       "user": {
         "title": "Find your Instant Pot",
         "description": "The pot must already be on your Wi-Fi, with its internet access blocked. Leave the address empty to search for it.",
-        "data": { "host": "IP address" },
-        "data_description": { "host": "Needed if the pot is on a different network segment than Home Assistant." }
+        "data": {
+          "host": "IP address"
+        },
+        "data_description": {
+          "host": "Needed if the pot is on a different network segment than Home Assistant."
+        }
       },
       "wifi": {
         "title": "Connect to the pot",
         "description": "The pot's local key is made from the Wi-Fi network it joined. Enter the name and password exactly as you did when pairing it. Only the resulting key is stored, not the password.",
-        "data": { "ssid": "Wi-Fi name", "password": "Wi-Fi password" }
+        "data": {
+          "ssid": "Wi-Fi name",
+          "password": "Wi-Fi password"
+        }
       },
       "reauth_confirm": {
         "title": "The pot refused its key",
         "description": "This happens if your Wi-Fi password changed, or if the pot has been online. Pair the pot again if needed, then enter the Wi-Fi details it uses.",
-        "data": { "ssid": "Wi-Fi name", "password": "Wi-Fi password" }
+        "data": {
+          "ssid": "Wi-Fi name",
+          "password": "Wi-Fi password"
+        }
       },
       "reconfigure": {
         "title": "Change the address",
-        "data": { "host": "IP address" }
+        "data": {
+          "host": "IP address"
+        }
       }
     },
     "error": {
@@ -34,14 +46,21 @@
       "already_configured": "This pot is already set up.",
       "reauth_successful": "The pot is connected again.",
       "reconfigure_successful": "The address was changed.",
-      "wrong_device": "A different Instant Pot answered at that address."
+      "wrong_device": "A different Instant Pot answered at that address.",
+      "cannot_connect": "The pot did not answer. Check the address, and that the pot is plugged in and on your Wi-Fi.",
+      "not_supported": "This pot did not report the details needed for local control.",
+      "multiple_found": "More than one Instant Pot answered. Enter the IP address of the one to add."
     }
   },
   "options": {
     "step": {
       "init": {
-        "data": { "allow_start": "Allow Home Assistant to start cooking" },
-        "data_description": { "allow_start": "Starting a cook turns on the heater. Leave this off unless someone is with the pot when it starts." }
+        "data": {
+          "allow_start": "Allow Home Assistant to start cooking"
+        },
+        "data_description": {
+          "allow_start": "Starting a cook turns on the heater. Leave this off unless someone is with the pot when it starts."
+        }
       }
     }
   },
@@ -78,10 +97,18 @@
           "diy": "Custom program"
         }
       },
-      "cook_time": { "name": "Cook time" },
-      "pressure_time": { "name": "Pressure time" },
-      "warm_time": { "name": "Warm time" },
-      "delay_time": { "name": "Delay time" },
+      "cook_time": {
+        "name": "Cook time"
+      },
+      "pressure_time": {
+        "name": "Pressure time"
+      },
+      "warm_time": {
+        "name": "Warm time"
+      },
+      "delay_time": {
+        "name": "Delay time"
+      },
       "error": {
         "name": "Error",
         "state": {
@@ -92,36 +119,91 @@
           "pressure_switch_fault": "Pressure switch fault"
         }
       },
-      "above_temp": { "name": "Raw upper temperature" },
-      "below_temp": { "name": "Raw lower temperature" }
+      "above_temp": {
+        "name": "Raw upper temperature"
+      },
+      "below_temp": {
+        "name": "Raw lower temperature"
+      }
     },
     "binary_sensor": {
-      "lid": { "name": "Lid" },
-      "burning": { "name": "Burn warning" },
-      "saute_heating": { "name": "Sauté heating" },
-      "yogurt_done": { "name": "Yogurt done" }
+      "lid": {
+        "name": "Lid"
+      },
+      "burning": {
+        "name": "Burn warning"
+      },
+      "saute_heating": {
+        "name": "Sauté heating"
+      },
+      "yogurt_done": {
+        "name": "Yogurt done"
+      }
     },
-    "button": { "cancel": { "name": "Cancel cooking" } },
-    "switch": { "sound": { "name": "Sound" } }
+    "button": {
+      "cancel": {
+        "name": "Cancel cooking"
+      }
+    },
+    "switch": {
+      "sound": {
+        "name": "Sound"
+      }
+    }
   },
   "exceptions": {
-    "command_failed": { "message": "The pot did not confirm the command: {error}" },
-    "not_loaded": { "message": "That Instant Pot is not set up or not connected." },
-    "start_not_allowed": { "message": "Starting a cook from Home Assistant is turned off. You can allow it in the integration's options." },
-    "busy": { "message": "The pot is not in standby, so nothing was started." }
+    "command_failed": {
+      "message": "The pot did not confirm the command: {error}"
+    },
+    "not_loaded": {
+      "message": "That Instant Pot is not set up or not connected."
+    },
+    "start_not_allowed": {
+      "message": "Starting a cook from Home Assistant is turned off. You can allow it in the integration's options."
+    },
+    "busy": {
+      "message": "The pot is not in standby, so nothing was started."
+    },
+    "key_refused": {
+      "message": "The pot refused its local key."
+    },
+    "update_failed": {
+      "message": "Could not read the pot's status: {error}"
+    }
   },
   "services": {
     "start_cooking": {
       "name": "Start cooking",
       "description": "Starts a cooking program if the pot is in standby. Must first be allowed in the integration's options.",
       "fields": {
-        "config_entry_id": { "name": "Instant Pot", "description": "The pot to use." },
-        "program": { "name": "Program", "description": "The cooking program." },
-        "cook_time": { "name": "Cook time", "description": "Cooking time in minutes." },
-        "pressure": { "name": "Pressure", "description": "Pressure level." },
-        "adjust": { "name": "Adjust", "description": "The Less, Normal or More setting." },
-        "keep_warm": { "name": "Keep warm", "description": "Keep the food warm afterwards." },
-        "delay_time": { "name": "Delay", "description": "Minutes to wait before starting." }
+        "config_entry_id": {
+          "name": "Instant Pot",
+          "description": "The pot to use."
+        },
+        "program": {
+          "name": "Program",
+          "description": "The cooking program."
+        },
+        "cook_time": {
+          "name": "Cook time",
+          "description": "Cooking time in minutes."
+        },
+        "pressure": {
+          "name": "Pressure",
+          "description": "Pressure level."
+        },
+        "adjust": {
+          "name": "Adjust",
+          "description": "The Less, Normal or More setting."
+        },
+        "keep_warm": {
+          "name": "Keep warm",
+          "description": "Keep the food warm afterwards."
+        },
+        "delay_time": {
+          "name": "Delay",
+          "description": "Minutes to wait before starting."
+        }
       }
     }
   },
@@ -143,7 +225,18 @@
         "keep_warm": "Keep warm"
       }
     },
-    "pressure": { "options": { "low": "Low", "high": "High" } },
-    "adjust": { "options": { "less": "Less", "normal": "Normal", "more": "More" } }
+    "pressure": {
+      "options": {
+        "low": "Low",
+        "high": "High"
+      }
+    },
+    "adjust": {
+      "options": {
+        "less": "Less",
+        "normal": "Normal",
+        "more": "More"
+      }
+    }
   }
 }

@@ -4,8 +4,6 @@ Wraps the instantpot-local library by Fabien Carrion
 (https://github.com/gkfabs/InstantPot). Licensed under GPL-3.0.
 """
 
-from __future__ import annotations
-
 from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv

@@ -1,8 +1,7 @@
 """The start_cooking action."""
 
-from __future__ import annotations
+import probatio
 
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_CONFIG_ENTRY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
@@ -18,17 +17,19 @@ SERVICE_START = "start_cooking"
 
 # A DIY program needs a list of steps, so it cannot be started by name.
 PROGRAMS = [preset.name.lower() for preset in Preset if preset is not Preset.DIY]
-MINUTES = vol.All(vol.Coerce(int), vol.Range(min=1, max=1440))
+MINUTES = probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=1440))
 
-START_SCHEMA = vol.Schema(
+START_SCHEMA = probatio.Schema(
     {
-        vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
-        vol.Required("program"): vol.In(PROGRAMS),
-        vol.Required("cook_time"): MINUTES,
-        vol.Optional("pressure", default="high"): vol.In(["low", "high"]),
-        vol.Optional("adjust", default="normal"): vol.In(["less", "normal", "more"]),
-        vol.Optional("keep_warm", default=False): cv.boolean,
-        vol.Optional("delay_time"): MINUTES,
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        probatio.Required("program"): probatio.In(PROGRAMS),
+        probatio.Required("cook_time"): MINUTES,
+        probatio.Optional("pressure", default="high"): probatio.In(["low", "high"]),
+        probatio.Optional("adjust", default="normal"): probatio.In(
+            ["less", "normal", "more"]
+        ),
+        probatio.Optional("keep_warm", default=False): cv.boolean,
+        probatio.Optional("delay_time"): MINUTES,
     }
 )
 
@@ -66,6 +67,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 translation_domain=DOMAIN, translation_key="busy"
             ) from err
         except PotError as err:
+            # The command may have arrived even though the reply did not.
+            await coordinator.async_request_refresh()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="command_failed",

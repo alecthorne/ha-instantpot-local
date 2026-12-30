@@ -4,15 +4,17 @@ It is written from the same protocol notes as the library. It shows that the
 integration and library work together, not that a real pot behaves this way.
 """
 
+import contextlib
 import hashlib
 import os
 import socket
 import threading
+import time
 from unittest.mock import patch
 
-import pytest
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.instantpot_local import api
@@ -65,6 +67,8 @@ class FakePot:
         self.cook = 0
         self.flags = 0b100010  # lid open, sound on
         self.error = 0
+        self.port = None
+        self.stall = False
         self.tcp = socket.create_server(("127.0.0.1", 0))
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.udp.bind(("127.0.0.1", 0))
@@ -79,10 +83,8 @@ class FakePot:
     def close(self):
         # shutdown wakes a thread blocked in accept or recv; close alone may not.
         for sock in (self.tcp, self.udp):
-            try:
+            with contextlib.suppress(OSError):
                 sock.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
             sock.close()
         for thread in self.threads:
             thread.join(2)
@@ -115,7 +117,7 @@ class FakePot:
                 return
             ssid = b"Instant_Pot_Test"
             plain = bytearray(41 + len(ssid) + 80)
-            plain[4:8] = self.tcp.getsockname()[1].to_bytes(4, "little")
+            plain[4:8] = (self.port or self.tcp.getsockname()[1]).to_bytes(4, "little")
             plain[8:40] = self.serial
             plain[40] = len(ssid)
             plain[41 : 41 + len(ssid)] = ssid
@@ -136,11 +138,8 @@ class FakePot:
                 sock, _ = self.tcp.accept()
             except OSError:
                 return
-            with sock:
-                try:
-                    self._session(sock)
-                except (OSError, ValueError):
-                    pass
+            with sock, contextlib.suppress(OSError, ValueError):
+                self._session(sock)
 
     def _session(self, sock):
         hello = read_packet(sock)
@@ -160,7 +159,13 @@ class FakePot:
         assert hashlib.sha256(packet[:6] + plain).digest() == packet[-32:]
         request = parse_frame(plain[2 : len(plain) - (packet[5] >> 4)])
         self._apply(request.payload)
-        plain = b"\x00\x01" + build_frame(self.status(), 0x8020, request.message_id)
+        while self.stall:
+            self._reply(sock, session, 9999)
+            time.sleep(0.02)
+        self._reply(sock, session, request.message_id)
+
+    def _reply(self, sock, session, message_id):
+        plain = b"\x00\x01" + build_frame(self.status(), 0x8020, message_id)
         pad = -len(plain) % 16
         plain += bytes(pad)
         head = b"\x83\x70" + (len(plain) + 30).to_bytes(2, "big")
@@ -172,7 +177,7 @@ class FakePot:
 
 @pytest.fixture(autouse=True)
 def _custom_integrations(enable_custom_integrations):
-    yield
+    return
 
 
 @pytest.fixture

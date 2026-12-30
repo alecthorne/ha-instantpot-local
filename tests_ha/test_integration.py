@@ -1,16 +1,19 @@
 """Entities and actions, against the simulated pot."""
 
+import asyncio
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
+from custom_components.instantpot_local import api
 from custom_components.instantpot_local.button import CANCEL, CancelButton
 from custom_components.instantpot_local.const import DOMAIN
 from custom_components.instantpot_local.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 ROOT = Path(__file__).parent.parent
 
@@ -111,7 +114,7 @@ async def test_delayed_start(hass, pot, entry):
 
 async def test_pot_goes_away_and_comes_back(hass, pot, entry):
     await setup(hass, entry)
-    client = entry.runtime_data.pot._client.transport
+    client = entry.runtime_data.pot.transport
     port, client.port = client.port, 1
     await entry.runtime_data.async_refresh()
     assert state(hass, "sensor.instant_pot_state") == "unavailable"
@@ -129,6 +132,49 @@ async def test_unload_and_diagnostics(hass, pot, entry):
     assert entry.data["mac"] not in text
     assert "raw_hex" in text
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_endless_replies_do_not_block_cancel(hass, pot, entry):
+    """A pot that never stops sending is cut off."""
+    await setup(hass, entry)
+    pot.stall = True
+    with patch.object(api, "SESSION_TIMEOUT", 0.3):
+        async with asyncio.timeout(5):
+            await entry.runtime_data.async_refresh()
+            assert state(hass, "sensor.instant_pot_state") == "unavailable"
+            pot.stall = False
+            await entry.runtime_data.pot.async_cancel()
+    assert len(pot.commands) == 1
+
+
+async def test_failed_commands_raise(hass, pot, entry):
+    hass.config_entries.async_update_entry(entry, options={"allow_start": True})
+    await setup(hass, entry)
+    pot.error = 3
+    with pytest.raises(HomeAssistantError):
+        await start(hass, entry)
+    assert pot.commands == []
+    pot.key = bytes(32)
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "switch",
+            "turn_off",
+            {"entity_id": "switch.instant_pot_sound"},
+            blocking=True,
+        )
+
+
+async def test_start_needs_a_loaded_pot(hass, pot, entry):
+    await setup(hass, entry)
+    await hass.config_entries.async_unload(entry.entry_id)
+    with pytest.raises(ServiceValidationError):
+        await start(hass, entry)
+
+
+async def test_keep_warm_program(hass, pot, entry):
+    pot.command_type, pot.preset = 3, 12
+    await setup(hass, entry)
+    assert state(hass, "sensor.instant_pot_state") == "keep_warm"
 
 
 def test_bundled_library_is_unmodified():

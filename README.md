@@ -27,7 +27,11 @@ with no cloud and no account. Setup happens in the Home Assistant interface.
 Delay time, sauté heating, yogurt done and two raw temperature values are also
 there, but off by default. The unit of the raw temperatures is not known.
 
-The pot is checked every 15 seconds.
+The pot is checked every 15 seconds. If it stops answering, its entities become
+unavailable until it answers again.
+
+Good uses include a phone notification when cooking ends, a warning for a burn
+alert, and cancelling from another room.
 
 ### Starting a cook
 
@@ -35,9 +39,60 @@ The `instantpot_local.start_cooking` action starts a program. It is refused unti
 you turn on **Allow Home Assistant to start cooking** in the integration's
 options, and it does nothing unless the pot is in standby.
 
+```yaml
+action: instantpot_local.start_cooking
+data:
+  config_entry_id: YOUR_ENTRY   # pick the pot in the visual editor to fill this in
+  program: manual
+  cook_time: 10        # minutes, 1 to 1440
+  pressure: high       # low or high
+  adjust: normal       # less, normal or more
+  keep_warm: true
+  delay_time: 30       # optional, minutes to wait first
+```
+
+If Home Assistant reports that the pot did not confirm a command, check the pot:
+the command may have arrived even though the reply was lost.
+
 **This turns on a heater.** The integration does not check that there is food or
 liquid in the pot, or that the lid and valve are set correctly. Have someone with
 the pot when it starts.
+
+### Example: tell me when it's done
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.instant_pot_state
+    from: [cooking, pressure]
+    to: [keep_warm, standby]
+actions:
+  - action: notify.notify
+    data:
+      message: The Instant Pot has finished.
+```
+
+## Supported devices
+
+Only the 2018 Instant Pot Smart WiFi, which the library was written for. Newer
+Wi-Fi models that use the Instant Connect app are not supported.
+
+## Known limitations
+
+- Custom multi-step programs, stored timers and the pot's clock can't be set.
+- A pot that is registered with the maker's cloud can't be used until it is reset.
+- A stage the library can't name is shown as unknown.
+
+## Security
+
+- **Treat the pot's key like your Wi-Fi password.** The pot's design makes the key
+  directly from the Wi-Fi name and password. Someone who gets the key, for example
+  from an unencrypted Home Assistant backup, could test guesses at the password.
+- **Someone already on your network could do the same** by imitating the pot during
+  login. A long, random Wi-Fi password makes such guessing impractical. A separate
+  network for smart devices, with its own password, limits the damage.
+- The fixed keys and older encryption in the library are the pot's own and can't be
+  changed. The constants are the same for every pot and are not personal secrets.
 
 ## Before you start
 
@@ -45,7 +100,8 @@ the pot when it starts.
    library's author found that a pot that has been online can switch to a mode
    that refuses local control until it is factory reset.
 2. Allow Home Assistant to reach the pot on TCP port 6444 and UDP port 6445.
-3. Give the pot a fixed IP address on your router.
+3. Give the pot a fixed IP address on your router. Home Assistant also tries to
+   notice a changed address by itself.
 
 ## Pair the pot with your Wi-Fi
 
@@ -86,7 +142,13 @@ setup network. The full background is in the
 5. Enter the Wi-Fi name and password you paired it with. The pot's local key is
    made from these. Home Assistant stores the key, not the password.
 
-Requires Home Assistant 2026.10 or newer.
+Requires Home Assistant 2026.10.4 or newer.
+
+## Remove
+
+Open the integration in **Settings > Devices & services**, choose **Delete** from
+its menu, then remove it in HACS and restart Home Assistant. This deletes the
+stored key. It does not change the pot.
 
 ## If something goes wrong
 
@@ -104,7 +166,7 @@ installs files inside `custom_components`, so the integration carries a copy. Af
 updating the library, run `scripts/sync_vendor.sh`; a test checks that they match.
 
 ```bash
-pip install pytest-homeassistant-custom-component
+pip install -r requirements_test.txt
 pytest                       # integration, against a simulated pot
 python -m unittest discover  # library
 ```
