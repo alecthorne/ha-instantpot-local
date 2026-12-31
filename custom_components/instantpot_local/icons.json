@@ -1,0 +1,60 @@
+{
+  "entity": {
+    "sensor": {
+      "state": {
+        "default": "mdi:pot-steam",
+        "state": {
+          "standby": "mdi:pot-outline",
+          "delayed_start": "mdi:timer-sand"
+        }
+      },
+      "program": {
+        "default": "mdi:chef-hat"
+      },
+      "error": {
+        "default": "mdi:alert-circle-outline",
+        "state": {
+          "no_error": "mdi:check-circle-outline"
+        }
+      },
+      "above_temp": {
+        "default": "mdi:thermometer"
+      },
+      "below_temp": {
+        "default": "mdi:thermometer"
+      }
+    },
+    "binary_sensor": {
+      "saute_heating": {
+        "default": "mdi:fire-off",
+        "state": {
+          "on": "mdi:fire"
+        }
+      },
+      "yogurt_done": {
+        "default": "mdi:cup-outline",
+        "state": {
+          "on": "mdi:cup"
+        }
+      }
+    },
+    "button": {
+      "cancel": {
+        "default": "mdi:stop-circle-outline"
+      }
+    },
+    "switch": {
+      "sound": {
+        "default": "mdi:volume-off",
+        "state": {
+          "on": "mdi:volume-high"
+        }
+      }
+    }
+  },
+  "services": {
+    "start_cooking": {
+      "service": "mdi:pot-steam"
+    }
+  }
+}

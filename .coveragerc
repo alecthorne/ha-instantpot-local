@@ -1,0 +1,2 @@
+[run]
+omit = custom_components/instantpot_local/vendor/*

@@ -1,0 +1,62 @@
+start_cooking:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: instantpot_local
+    program:
+      required: true
+      selector:
+        select:
+          translation_key: program
+          options:
+            - rice
+            - porridge
+            - soup
+            - meat
+            - bean
+            - steam
+            - multigrain
+            - slow_cook
+            - saute
+            - yogurt
+            - manual
+            - cake
+            - keep_warm
+    cook_time:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 1440
+          mode: box
+          unit_of_measurement: min
+    pressure:
+      default: high
+      selector:
+        select:
+          translation_key: pressure
+          options:
+            - low
+            - high
+    adjust:
+      default: normal
+      selector:
+        select:
+          translation_key: adjust
+          options:
+            - less
+            - normal
+            - more
+    keep_warm:
+      default: false
+      selector:
+        boolean:
+    delay_time:
+      selector:
+        number:
+          min: 1
+          max: 1440
+          mode: box
+          unit_of_measurement: min

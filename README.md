@@ -1,251 +1,172 @@
-# instantpot-local
+# Instant Pot Local for Home Assistant
 
-This repository now contains a cloud-free Python library and CLI for the 2018
-Instant Pot Smart WiFi (Midea appliance family `0xEC`). It uses only the local
-network. It does not use Android, Cordova, a Midea account, or an Instant Pot
-account.
+> **Credit:** this project is a fork of
+> [instantpot-local](https://github.com/gkfabs/InstantPot) by
+> **Fabien Carrion ([@gkfabs](https://github.com/gkfabs))**, who worked out the
+> Instant Pot's local protocol and wrote the library that does all of the
+> communication with the pot. This fork adds a Home Assistant integration around
+> that library. Both are licensed under the [GNU GPL v3](LICENSE).
 
-The implementation is based on code shipped inside the supplied APK. The full
-evidence and feature inventory are in
-[docs/APK_PROTOCOL_INVENTORY.md](docs/APK_PROTOCOL_INVENTORY.md).
+Monitor and control the 2018 **Instant Pot Smart WiFi** over your own network,
+with no cloud and no account. Setup happens in the Home Assistant interface.
 
-## Reverse-engineering process
+> **Status: not yet tested with a real pot.** The integration is tested against
+> a simulated one. This is an unofficial project, not affiliated with Instant Pot.
 
-The work started from the supplied 2018 Android APK. The unpacked application
-is in `remote_control_for_smart_wifi/`. The analysis traced each user action
-from the Cordova JavaScript service into the Java bridge and Midea SDK code.
+## What you get
 
-The JavaScript builders established the inner `AA/EC` command types, field
-offsets, and enumerated values. The decompiled Java and smali code established
-UDP discovery, TCP connections, SST framing, authentication, encryption, and
-response parsing. The existing working SST provisioner supplied the known-good
-provisioning cryptography.
+| Entity | Notes |
+|---|---|
+| State | Standby, preparing, delayed start, cooking, pressure, half change, keep warm |
+| Program | Rice, soup, manual and so on |
+| Cook, pressure and warm time | In minutes. Whether these count down is not confirmed |
+| Error, burn warning, lid | |
+| Cancel cooking | Button |
+| Sound | Switch for the pot's beeps |
 
-Live tests then compared the implementation with the cooker. These tests
-validated factory reset, provisioning, discovery, protocol 3 authentication,
-and status queries. One live failure exposed a protocol 3 envelope error. The
-APK showed that the SHA-256 value covers the six-byte header and padded
-plaintext, not the ciphertext. The corrected implementation then returned the
-cooker status through the home network.
+Delay time, sauté heating, yogurt done and two raw temperature values are also
+there, but off by default. The unit of the raw temperatures is not known.
 
-The implementation assigns a meaning only when APK code or a live result
-establishes it. Unknown bytes remain raw values. The inventory cites the exact
-JavaScript, Java, or smali evidence and states the confidence for each feature.
+The pot is checked every 15 seconds. If it stops answering, its entities become
+unavailable until it answers again.
 
-## Safety
+Good uses include a phone notification when cooking ends, a warning for a burn
+alert, and cancelling from another room.
 
-Cooking commands can energize the heater. Keep the cooker attended while you
-validate this implementation. `close-wifi` disables the cooker's Wi-Fi and
-requires `--yes`. The library does not guess unsupported commands. In
-particular, the APK's standalone `pressure()` command is a stub, so the CLI
-only exposes pressure as a documented preset or DIY-script field.
+### Starting a cook
 
-## Provisioning
+The `instantpot_local.start_cooking` action starts a program. It is refused until
+you turn on **Allow Home Assistant to start cooking** in the integration's
+options, and it does nothing unless the pot is in standby.
 
-### Factory reset
+```yaml
+action: instantpot_local.start_cooking
+data:
+  config_entry_id: YOUR_ENTRY   # pick the pot in the visual editor to fill this in
+  program: manual
+  cook_time: 10        # minutes, 1 to 1440
+  pressure: high       # low or high
+  adjust: normal       # less, normal or more
+  keep_warm: true
+  delay_time: 30       # optional, minutes to wait first
+```
 
-Use this procedure to erase the previous Wi-Fi registration and Secret Key.
+If Home Assistant reports that the pot did not confirm a command, check the pot:
+the command may have arrived even though the reply was lost.
 
-1. Put the cooker in standby mode.
-2. Press and hold the `Pressure Level` button that has the Wi-Fi symbol.
-3. Keep holding the button after the cooker enters its three-second setup mode.
-4. Release the button after at least ten seconds.
-5. Wait for the `Instant_Pot_*` setup network to appear.
+**This turns on a heater.** The integration does not check that there is food or
+liquid in the pot, or that the lid and valve are set correctly. Have someone with
+the pot when it starts.
 
-A three-second press only starts setup mode. It does not erase the previous
-registration. After a factory reset, provisioning response `0x8075/0000`
-shows that the cooker accepted a new Secret Key. Response `0x8075/0001` shows
-that the cooker retained and verified an existing Secret Key.
+### Example: tell me when it's done
 
-Connect the computer to the `Instant_Pot_*` setup network. Then run the exact
-already-validated SST implementation:
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.instant_pot_state
+    from: [cooking, pressure]
+    to: [keep_warm, standby]
+actions:
+  - action: notify.notify
+    data:
+      message: The Instant Pot has finished.
+```
+
+## Supported devices
+
+Only the 2018 Instant Pot Smart WiFi, which the library was written for. Newer
+Wi-Fi models that use the Instant Connect app are not supported.
+
+## Known limitations
+
+- Custom multi-step programs, stored timers and the pot's clock can't be set.
+- A pot that is registered with the maker's cloud can't be used until it is reset.
+- A stage the library can't name is shown as unknown.
+
+## Security
+
+- **Treat the pot's key like your Wi-Fi password.** The pot's design makes the key
+  directly from the Wi-Fi name and password. Someone who gets the key, for example
+  from an unencrypted Home Assistant backup, could test guesses at the password.
+- **Someone already on your network could do the same** by imitating the pot during
+  login. A long, random Wi-Fi password makes such guessing impractical. A separate
+  network for smart devices, with its own password, limits the damage.
+- The fixed keys and older encryption in the library are the pot's own and can't be
+  changed. The constants are the same for every pot and are not personal secrets.
+
+## Before you start
+
+1. **Block the pot's internet access on your router, and keep it blocked.** The
+   library's author found that a pot that has been online can switch to a mode
+   that refuses local control until it is factory reset.
+2. Allow Home Assistant to reach the pot on TCP port 6444 and UDP port 6445.
+3. Give the pot a fixed IP address on your router. Home Assistant also tries to
+   notice a changed address by itself.
+
+## Pair the pot with your Wi-Fi
+
+This is done once, from a computer, because the computer has to join the pot's own
+setup network. The full background is in the
+[library documentation](docs/LIBRARY.md).
+
+1. While you are still online, install the command-line tool. It needs
+   [uv](https://docs.astral.sh/uv/):
+
+   ```bash
+   uv tool install --python 3.13 git+https://github.com/alecthorne/ha-instantpot-local
+   ```
+
+   On an Intel Mac, add `--with "cryptography<49"`, because newer versions of that
+   package have no ready-made build for it.
+2. Factory reset the pot. This erases its old Wi-Fi settings and Secret Key. In
+   standby, hold **Pressure Level** for at least 10 seconds, then wait for a Wi-Fi
+   network named `Instant_Pot_...` to appear.
+3. Join the computer to that network, then run:
+
+   ```bash
+   instantpot-local provision --ssid "YOUR WIFI NAME"
+   ```
+
+   It asks you to choose a Secret Key (at least 6 letters and numbers) and for
+   your Wi-Fi password.
+4. Rejoin your normal Wi-Fi.
+
+## Install
+
+1. In HACS, open **Custom repositories** and add
+   `https://github.com/alecthorne/ha-instantpot-local` as an **Integration**.
+2. Download **Instant Pot Local** and restart Home Assistant.
+3. Go to **Settings > Devices & services > Add integration** and choose
+   **Instant Pot Local**.
+4. Leave the address empty to search for the pot, or enter its IP address.
+5. Enter the Wi-Fi name and password you paired it with. The pot's local key is
+   made from these. Home Assistant stores the key, not the password.
+
+Requires Home Assistant 2026.10.4 or newer.
+
+## Remove
+
+Open the integration in **Settings > Devices & services**, choose **Delete** from
+its menu, then remove it in HACS and restart Home Assistant. This deletes the
+stored key. It does not change the pot.
+
+## If something goes wrong
+
+- **The pot refused the key.** Check the Wi-Fi name and password. If they are
+  right, the pot may have been online: block its internet access, reset it and
+  pair it again.
+- **The address changed.** Use **Reconfigure** on the integration.
+- **Reporting a problem.** Attach the diagnostics download. It leaves out the key
+  and the pot's addresses.
+
+## Development
+
+The library stays in `instantpot_local/`, unchanged from the original. HACS only
+installs files inside `custom_components`, so the integration carries a copy. After
+updating the library, run `scripts/sync_vendor.sh`; a test checks that they match.
 
 ```bash
-mise run instantpot -- provision \
-  --ssid <WIFI_SSID>
-```
-
-The CLI prompts for the Instant Pot secret and Wi-Fi password without printing
-them.
-
-Response `0x8075/0000` means that the cooker accepted a new Secret Key.
-Response `0x8075/0001` means that it verified an existing Secret Key. Response
-`0x8075/0002` means that verification failed. The APK parser and callback
-establish these meanings.
-
-The unified CLI stores only the derived local key after successful Wi-Fi
-configuration. It stores the key in
-`~/.config/instantpot-local/credentials.json` with mode `0600`. Use
-`--no-save-credentials` if you do not want this file.
-
-## Local use
-
-Install the declared tools and synchronize the project environment:
-
-```bash
-mise install
-mise run sync
-```
-
-Run all CLI commands through the `instantpot` task:
-
-```bash
-mise run instantpot -- discover
-mise run instantpot -- status --host 192.168.4.55
-mise run instantpot -- preset --host 192.168.4.55 manual \
-  --cook-time 10 --pressure-time 10 --pressure high --keep-warm
-mise run instantpot -- stop --host 192.168.4.55
-mise run instantpot -- sound --host 192.168.4.55 mute
-mise run instantpot -- timer --host 192.168.4.55 1 450
-mise run instantpot -- time-info --host 192.168.4.55
-```
-
-### Cooker clock and time zone
-
-Read the cooker clock and numeric time-zone ID:
-
-```bash
-mise run instantpot -- time-info --host 192.168.4.124
-```
-
-The `factory_year`, `factory_month`, and `factory_day` fields contain the
-manufacturing date. The `hour`, `minute`, and `second` fields contain the
-cooker clock.
-
-The APK uses numeric time-zone IDs. The `timezone` command sends the current
-computer date and time with one of these IDs:
-
-```bash
-mise run instantpot -- timezone --host 192.168.4.124 ZONE_ID
-```
-
-Make sure that the computer clock is correct before you send this command.
-Read `time-info` again after the command to see the result.
-
-On the tested cooker, time-zone ID `161` identified `America/Mexico_City`.
-The cooker showed a time that was one hour ahead of the computer. Changing the
-ID to `190`, which the APK assigns to `America/Regina`, stored the new ID but
-did not change the hour or the front-panel clock. This live result shows that
-the command can store the time-zone ID. It does not establish that this
-firmware can change the front-panel clock through the network command.
-
-Set the front-panel clock manually:
-
-1. Put the cooker in standby mode.
-2. Press and hold `Delay Start` for 10 seconds until the cooker beeps.
-3. Use `+` and `-` while the clock flashes.
-4. Press `Pressure Level` to select the hour or minute field.
-5. Press and hold `Delay Start` for 3 seconds to save the time.
-
-These steps come from the
-[Instant Pot Smart WiFi manual](https://manuals.plus/wp-content/sideloads/instant-pot-smart-wifi-manual-optimized.pdf).
-
-Discovery supplies the six-byte device ID automatically. Use
-`--device-id DECIMAL_ID` if discovery is blocked across a subnet or VLAN.
-
-Protocol version 3 cookers require local TCP authentication. The APK supplies
-two paths. An unregistered cooker can use bootstrap authentication. Supply the
-home Wi-Fi SSID with `--ssid` for the first successful connection if you used
-the standalone provisioner. The CLI requests the Wi-Fi password through a
-hidden prompt. It stores the derived key, not the password. Later commands load
-the key by cooker MAC address. The local key uses the exact APK algorithm:
-`SHA-256(SSID || password || cooker MAC)`. It uses the raw digest as the
-32-byte AES key. Discovery supplies the cooker MAC address automatically.
-
-A registered cooker can reject bootstrap authentication with `ERROR`. It then
-requires the 64-byte LAN token and AES key assigned during registration. Supply
-an existing pair with `--token` and `--key`. The APK obtains this pair from a
-cloud response. The APK does not contain a local algorithm that derives it.
-
-### Internet access can change the authentication state
-
-WAN access means access from the local network to the internet. A live test
-showed that WAN access can move the cooker from bootstrap mode to registered
-mode. The user did not create an account on the test tablet.
-
-Before WAN access, discovery reported `device_id: 0` and supplied a
-`random_code`. After WAN access, discovery reported these values:
-
-```text
-configured: true
-device_id: 151732607748927
-random_code: null
-secret_key_exists: true
-```
-
-The next local query failed before it sent the appliance command:
-
-```text
-instantpot-local: protocol 3 key agreement rejected: ERROR; bootstrap authentication failed; a recovered --token and --key pair can use the other APK path
-```
-
-These results show that the cooker stored a registered authentication state.
-They do not identify the internet service that supplied the state. Registered
-mode requires the assigned LAN token and AES key. Blocking WAN access after
-registration does not clear these stored credentials.
-
-If you want to keep bootstrap authentication, block WAN access before you
-provision the cooker. Keep local TCP port 6444 and UDP port 6445 available.
-Keep WAN access blocked after provisioning.
-
-If the cooker enters registered mode, restore bootstrap mode as follows:
-
-1. Block WAN access for the cooker.
-2. Use the [factory reset procedure](#factory-reset) above.
-3. Connect the computer to the `Instant_Pot_*` setup network.
-4. Provision the cooker again.
-5. Reconnect the computer to the home Wi-Fi network.
-6. Run `discover`, then run the required local command.
-
-The APK also supports direct control on the cooker setup network. Hold the
-Wi-Fi button for 3 seconds, then connect the computer to `Instant_Pot_*`. Query
-status with the following command:
-
-```bash
-mise run instantpot -- status --host 192.168.1.1 --direct-ap
-```
-
-The CLI asks for the Instant Pot Secret Key. It sends the APK hello and secret
-verification transaction on the same TCP connection before the status query.
-
-If discovery is unavailable, supply all transport fields explicitly:
-
-```bash
-mise run instantpot -- status \
-  --host 192.168.4.124 \
-  --device-id 151732607748927 \
-  --protocol 3 \
-  --mac f0:c9:d1:7d:65:14 \
-  --ssid <WIFI_SSID>
-```
-
-The bootstrap path does not contact either cloud. It does not bypass a token
-that the cooker already accepted during registration.
-
-DIY scripts use the APK field names. Values such as temperature and heat level
-are intentionally raw integers because the APK source does not establish a
-unit or scaling rule:
-
-```json
-{
-  "steps": [
-    {
-      "operation": "heat_to_temperature",
-      "message": "countdown",
-      "heat_to_temperature": 80,
-      "duration": 15,
-      "sound": "shortbeep"
-    }
-  ]
-}
-```
-
-```bash
-mise run instantpot -- script --host 192.168.4.55 steps.json
-```
-
-Run the protocol tests and SST self-test with:
-
-```bash
-mise run test
+pip install -r requirements_test.txt
+pytest                       # integration, against a simulated pot
+python -m unittest discover  # library
 ```
